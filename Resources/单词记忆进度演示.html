@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>单词记忆进度 - ToastFish SM-2 间隔重复算法</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s;
+        }
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+        .stat-card .number {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .stat-card .label {
+            color: #666;
+            margin-top: 5px;
+            font-size: 0.95em;
+        }
+        .info-box {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .info-box h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+        .info-box h4 {
+            color: #555;
+            margin: 12px 0 8px 0;
+        }
+        .info-box ul {
+            margin-left: 25px;
+            color: #555;
+            line-height: 1.8;
+        }
+        .info-box li {
+            margin-bottom: 5px;
+        }
+        .formula {
+            background: #f8f9ff;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            margin: 10px 0;
+            font-family: 'Consolas', monospace;
+            border-radius: 0 8px 8px 0;
+        }
+        .filters {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .filters input {
+            width: 100%;
+            padding: 12px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+        .filters input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .word-table {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.95em;
+        }
+        td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        tr:hover {
+            background: #f8f9ff;
+        }
+        tr:last-child td {
+            border-bottom: none;
+        }
+        .word-cell {
+            font-weight: bold;
+            font-size: 1.1em;
+            color: #333;
+        }
+        .phonetic {
+            color: #888;
+            font-size: 0.85em;
+            margin-top: 3px;
+        }
+        .tran-cell {
+            color: #555;
+            max-width: 280px;
+            font-size: 0.95em;
+        }
+        .familiarity-bar {
+            width: 100px;
+            height: 20px;
+            background: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+        .familiarity-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+        .familiarity-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 0.8em;
+            font-weight: bold;
+            color: #333;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 500;
+        }
+        .status-new { background: #e3f2fd; color: #1976d2; }
+        .status-learning { background: #fff3e0; color: #f57c00; }
+        .status-reviewed { background: #e8f5e9; color: #388e3c; }
+        .status-relearn { background: #fce4ec; color: #c2185b; }
+        .next-review {
+            color: #666;
+            font-size: 0.9em;
+        }
+        .next-review.overdue {
+            color: #d32f2f;
+            font-weight: bold;
+        }
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        .pagination button {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 8px;
+            background: white;
+            color: #667eea;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s;
+            font-size: 0.95em;
+        }
+        .pagination button:hover {
+            background: #667eea;
+            color: white;
+            transform: translateY(-2px);
+        }
+        .pagination button.active {
+            background: #667eea;
+            color: white;
+        }
+        .pagination button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .legend {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9em;
+            color: #555;
+        }
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+        }
+        .alert {
+            background: #fff8e1;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin-top: 15px;
+            border-radius: 0 8px 8px 0;
+            color: #856404;
+        }
+        .highlight {
+            background: linear-gradient(135deg, #667eea20 0%, #764ba220 100%);
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+        @media (max-width: 768px) {
+            .header h1 { font-size: 1.8em; }
+            .stats { grid-template-columns: 1fr 1fr; }
+            table { font-size: 0.85em; }
+            th, td { padding: 8px 10px; }
+            .familiarity-bar { width: 70px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🐟 ToastFish 单词记忆进度</h1>
+            <p>基于 SM-2 间隔重复算法的智能记忆系统</p>
+            <p style="margin-top:10px;font-size:0.9em;opacity:0.85;">此页面展示 SM-2 算法的核心功能 - 熟悉度计算与复习时间安排</p>
+        </div>
+        
+        <div class="info-box">
+            <h3>📚 SM-2 间隔重复算法说明</h3>
+            
+            <h4>核心概念</h4>
+            <ul>
+                <li><strong>熟悉度</strong>: 表示用户对单词的掌握程度，基于难度值动态计算</li>
+                <li><strong>难度 (difficulty)</strong>: 算法内部使用的指标，范围 0-1，值越高表示越难记忆</li>
+                <li><strong>复习间隔</strong>: 根据用户评分动态调整的两次复习之间的天数</li>
+            </ul>
+            
+            <h4>计算公式</h4>
+            <div class="formula">
+                熟悉度 = (1 - 难度) × 100%
+            </div>
+            <div class="formula">
+                难度默认值 = 0.3 (熟悉度 70%)
+            </div>
+            
+            <h4>用户评分对应</h4>
+            <ul>
+                <li><span class="status-badge status-relearn">没有印象 (0.4)</span> - 完全忘记，难度增加</li>
+                <li><span class="status-badge status-learning">记忆模糊 (0.6)</span> - 有点印象但不确定</li>
+                <li><span class="status-badge status-new">暂时记住 (0.8)</span> - 正确回忆起来了</li>
+                <li><span class="status-badge status-reviewed">已经牢记 (1.0)</span> - 完全掌握，间隔大幅增加</li>
+            </ul>
+            
+            <h4>熟悉度颜色说明</h4>
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color" style="background:#4caf50;"></div>
+                    <span>高熟悉度 ≥ 70%</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background:#ff9800;"></div>
+                    <span>中熟悉度 40-69%</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background:#f44336;"></div>
+                    <span>低熟悉度 < 40%</span>
+                </div>
+            </div>
+            
+            <div class="alert">
+                <strong>💡 提示：</strong>在实际项目中，当你使用 ToastFish 背诵单词时，系统会根据你的评分自动调整每个单词的熟悉度和下次复习时间。点击系统托盘菜单的"记忆进度"可以查看完整的记忆状态。
+            </div>
+        </div>
+        
+        <div class="stats">
+            <div class="stat-card">
+                <div class="number" id="stat-total">0</div>
+                <div class="label">总单词数</div>
+            </div>
+            <div class="stat-card">
+                <div class="number" id="stat-new">0</div>
+                <div class="label">新单词</div>
+            </div>
+            <div class="stat-card">
+                <div class="number" id="stat-learning">0</div>
+                <div class="label">学习中</div>
+            </div>
+            <div class="stat-card">
+                <div class="number" id="stat-reviewed">0</div>
+                <div class="label">已掌握</div>
+            </div>
+            <div class="stat-card">
+                <div class="number" id="stat-overdue">0</div>
+                <div class="label">待复习</div>
+            </div>
+        </div>
+        
+        <div class="filters">
+            <input type="text" id="searchInput" placeholder="🔍 搜索单词或翻译... (例如: abandon, 放弃)" onkeyup="filterWords()">
+        </div>
+        
+        <div class="word-table">
+            <table id="wordTable">
+                <thead>
+                    <tr>
+                        <th style="width:60px;">#</th>
+                        <th>单词</th>
+                        <th>翻译</th>
+                        <th style="width:120px;">熟悉度</th>
+                        <th style="width:100px;">状态</th>
+                        <th>复习间隔</th>
+                        <th>下次复习</th>
+                        <th>最后评分</th>
+                    </tr>
+                </thead>
+                <tbody id="wordBody">
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="pagination" id="pagination"></div>
+        
+        <div class="info-box" style="margin-top:25px;">
+            <h3>🎯 如何测试 SM-2 算法动态演示</h3>
+            <p style="color:#555;margin-bottom:10px;">点击下方按钮可以模拟用户评分，观察熟悉度和复习间隔的变化：</p>
+            <div class="highlight">
+                <p style="margin-bottom:8px;"><strong>当前演示单词：</strong> <span id="demo-word" style="font-size:1.2em;font-weight:bold;color:#667eea;">abandon</span> - <span id="demo-tran">放弃；抛弃</span></p>
+                <p style="margin-bottom:8px;"><strong>当前熟悉度：</strong> <span id="demo-fam">70%</span> | <strong>复习间隔：</strong> <span id="demo-interval">3 天</span> | <strong>状态：</strong> <span id="demo-status" class="status-badge status-new">新单词</span></p>
+            </div>
+            <div style="margin-top:15px;display:flex;gap:10px;flex-wrap:wrap;">
+                <button onclick="simulateRating(0.4)" style="padding:12px 20px;background:#f44336;color:white;border:none;border-radius:8px;cursor:pointer;font-size:1em;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
+                    👎 没有印象 (0.4)
+                </button>
+                <button onclick="simulateRating(0.6)" style="padding:12px 20px;background:#ff9800;color:white;border:none;border-radius:8px;cursor:pointer;font-size:1em;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
+                    😕 记忆模糊 (0.6)
+                </button>
+                <button onclick="simulateRating(0.8)" style="padding:12px 20px;background:#2196f3;color:white;border:none;border-radius:8px;cursor:pointer;font-size:1em;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
+                    🙂 暂时记住 (0.8)
+                </button>
+                <button onclick="simulateRating(1.0)" style="padding:12px 20px;background:#4caf50;color:white;border:none;border-radius:8px;cursor:pointer;font-size:1em;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
+                    😊 已经牢记 (1.0)
+                </button>
+                <button onclick="resetDemo()" style="padding:12px 20px;background:#9e9e9e;color:white;border:none;border-radius:8px;cursor:pointer;font-size:1em;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
+                    🔄 重置
+                </button>
+            </div>
+            <div id="demo-log" style="margin-top:15px;padding:10px;background:#f5f5f5;border-radius:8px;font-family:Consolas,monospace;font-size:0.9em;color:#333;max-height:150px;overflow-y:auto;">
+                <p style="color:#666;">[系统就绪，点击上方按钮开始模拟...</p>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // SM-2 算法参数
+        const Parameters = {
+            Again: 0.4,
+            Hard: 0.6,
+            Good: 0.8,
+            Easy: 1.0,
+            Correct: 0.7,
+            diffcultyDefaultValue: 0.3,
+            daysBetweenReviewsDefaultValue: 3
+        };
+
+        // 演示用的单词数据（模拟数据库中的数据）
+        const sampleWords = [
+            { wordRank: 1, headWord: "abandon", ukPhone: "/əˈbændən/", tranCN: "放弃；抛弃", pos: "v.", 
+              difficulty: 0.3, daysBetweenReviews: 3, status: 0, lastScore: 0, dateLearingDue: null },
+            { wordRank: 2, headWord: "ability", ukPhone: "/əˈbɪləti/", tranCN: "能力；才能", pos: "n.", 
+              difficulty: 0.25, daysBetweenReviews: 5, status: 5, lastScore: 0.8, dateLearingDue: new Date(Date.now() + 86400000 * 2) },
+            { wordRank: 3, headWord: "abroad", ukPhone: "/əˈbrɔːd/", tranCN: "在国外；到国外", pos: "adv.", 
+              difficulty: 0.45, daysBetweenReviews: 2, status: 1, lastScore: 0.6, dateLearingDue: new Date(Date.now() + 60000 * 10) },
+            { wordRank: 4, headWord: "absence", ukPhone: "/ˈæbsəns/", tranCN: "缺席；不在", pos: "n.", 
+              difficulty: 0.5, daysBetweenReviews: 1, status: 3, lastScore: 0.4, dateLearingDue: new Date(Date.now() + 60000 * 5) },
+            { wordRank: 5, headWord: "absolute", ukPhone: "/ˈæbsəluːt/", tranCN: "绝对的；完全的", pos: "adj.", 
+              difficulty: 0.2, daysBetweenReviews: 10, status: 5, lastScore: 1.0, dateLearingDue: new Date(Date.now() + 86400000 * 7) },
+            { wordRank: 6, headWord: "absorb", ukPhone: "/əbˈsɔːb/", tranCN: "吸收；理解", pos: "v.", 
+              difficulty: 0.35, daysBetweenReviews: 3, status: 5, lastScore: 0.8, dateLearingDue: new Date(Date.now() - 86400000 * 1) },
+            { wordRank: 7, headWord: "abstract", ukPhone: "/ˈæbstrækt/", tranCN: "抽象的；摘要", pos: "adj./n.", 
+              difficulty: 0.6, daysBetweenReviews: 1.5, status: 2, lastScore: 0.6, dateLearingDue: new Date(Date.now() + 60000 * 30) },
+            { wordRank: 8, headWord: "abundant", ukPhone: "/əˈbʌndənt/", tranCN: "丰富的；充裕的", pos: "adj.", 
+              difficulty: 0.15, daysBetweenReviews: 14, status: 5, lastScore: 1.0, dateLearingDue: new Date(Date.now() + 86400000 * 10) },
+            { wordRank: 9, headWord: "academy", ukPhone: "/əˈkædəmi/", tranCN: "学院；研究院", pos: "n.", 
+              difficulty: 0.3, daysBetweenReviews: 3, status: 0, lastScore: 0, dateLearingDue: null },
+            { wordRank: 10, headWord: "accelerate", ukPhone: "/əkˈseləreɪt/", tranCN: "加速；促进", pos: "v.", 
+              difficulty: 0.4, daysBetweenReviews: 4, status: 5, lastScore: 0.8, dateLearingDue: new Date(Date.now() + 86400000 * 3) },
+            { wordRank: 11, headWord: "access", ukPhone: "/ˈækses/", tranCN: "通道；机会", pos: "n./v.", 
+              difficulty: 0.25, daysBetweenReviews: 6, status: 5, lastScore: 0.8, dateLearingDue: new Date(Date.now() + 86400000 * 5) },
+            { wordRank: 12, headWord: "accomplish", ukPhone: "/əˈkʌmplɪʃ/", tranCN: "完成；实现", pos: "v.", 
+              difficulty: 0.35, daysBetweenReviews: 4, status: 1, lastScore: 0.6, dateLearingDue: new Date(Date.now() + 60000 * 15) },
+            { wordRank: 13, headWord: "account", ukPhone: "/əˈkaʊnt/", tranCN: "账户；说明", pos: "n./v.", 
+              difficulty: 0.2, daysBetweenReviews: 8, status: 5, lastScore: 1.0, dateLearingDue: new Date(Date.now() + 86400000 * 6) },
+            { wordRank: 14, headWord: "accumulate", ukPhone: "/əˈkjuːmjəleɪt/", tranCN: "积累；堆积", pos: "v.", 
+              difficulty: 0.45, daysBetweenReviews: 2, status: 5, lastScore: 0.6, dateLearingDue: new Date(Date.now() - 86400000 * 2) },
+            { wordRank: 15, headWord: "accurate", ukPhone: "/ˈækjərət/", tranCN: "准确的；精确的", pos: "adj.", 
+              difficulty: 0.3, daysBetweenReviews: 3, status: 0, lastScore: 0, dateLearingDue: null }
+        ];
+
+        const rowsPerPage = 10;
+        let currentPage = 1;
+        let allRows = [];
+        let filteredRows = [];
+        let demoDifficulty = Parameters.diffcultyDefaultValue;
+        let demoInterval = Parameters.daysBetweenReviewsDefaultValue;
+        let demoStatus = 0;
+        let demoLog = [];
+
+        // 获取状态文本和样式
+        function getStatusInfo(status) {
+            switch(status) {
+                case 0: return { text: "新单词", class: "status-new" };
+                case 1: case 2: return { text: "学习中", class: "status-learning" };
+                case 3: case 4: return { text: "重学中", class: "status-relearn" };
+                case 5: return { text: "已掌握", class: "status-reviewed" };
+                default: return { text: "新单词", class: "status-new" };
+            }
+        }
+
+        // 获取熟悉度颜色
+        function getFamiliarityColor(familiarity) {
+            if (familiarity >= 70) return "#4caf50";
+            if (familiarity >= 40) return "#ff9800";
+            return "#f44336";
+        }
+
+        // 获取最后评论文本
+        function getLastScoreText(score) {
+            if (score === 0) return "-";
+            if (score === 0.4) return "没有印象";
+            if (score === 0.6) return "记忆模糊";
+            if (score === 0.8) return "暂时记住";
+            if (score === 1.0) return "已经牢记";
+            return score.toFixed(1);
+        }
+
+        // 格式化日期
+        function formatDate(date) {
+            if (!date) return "-";
+            const d = new Date(date);
+            const now = new Date();
+            const diffDays = (d - now) / (1000 * 60 * 60 * 24);
+            
+            if (diffDays < 0) {
+                return `${d.toLocaleDateString()} ${d.toLocaleTimeString().slice(0,5)} (已逾期)`;
+            }
+            
+            if (Math.abs(diffDays) < 1) {
+                return `${d.toLocaleTimeString().slice(0,5)}`;
+            }
+            
+            return `${d.toLocaleDateString()} ${d.toLocaleTimeString().slice(0,5)}`;
+        }
+
+        // 渲染表格
+        function renderTable() {
+            const tbody = document.getElementById('wordBody');
+            tbody.innerHTML = '';
+            
+            let newCount = 0, learningCount = 0, reviewedCount = 0, overdueCount = 0;
+            
+            filteredRows.forEach((word, index) => {
+                const familiarity = Math.round((1 - word.difficulty) * 100);
+                const statusInfo = getStatusInfo(word.status);
+                const famColor = getFamiliarityColor(familiarity);
+                const lastScoreText = getLastScoreText(word.lastScore);
+                const isOverdue = word.dateLearingDue && new Date(word.dateLearingDue) < new Date() && word.status === 5;
+                
+                if (word.status === 0) newCount++;
+                else if (word.status === 1 || word.status === 2 || word.status === 3 || word.status === 4) learningCount++;
+                else if (word.status === 5) reviewedCount++;
+                
+                if (isOverdue) overdueCount++;
+                
+                const tr = document.createElement('tr');
+                tr.className = 'word-row';
+                tr.dataset.word = word.headWord.toLowerCase();
+                tr.dataset.tran = word.tranCN.toLowerCase();
+                tr.innerHTML = `
+                    <td>${word.wordRank}</td>
+                    <td>
+                        <div class="word-cell">${word.headWord}</div>
+                        <div class="phonetic">${word.ukPhone || ''}</div>
+                    </td>
+                    <td class="tran-cell">${word.tranCN}</td>
+                    <td>
+                        <div class="familiarity-bar">
+                            <div class="familiarity-fill" style="width: ${familiarity}%; background: ${famColor};"></div>
+                            <span class="familiarity-text">${familiarity}%</span>
+                        </div>
+                    </td>
+                    <td><span class="status-badge ${statusInfo.class}">${statusInfo.text}</span></td>
+                    <td class="next-review">${word.daysBetweenReviews.toFixed(1)} 天</td>
+                    <td class="next-review ${isOverdue ? 'overdue' : ''}">${formatDate(word.dateLearingDue)}</td>
+                    <td class="next-review">${lastScoreText}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+            
+            // 更新统计
+            document.getElementById('stat-total').textContent = sampleWords.length;
+            document.getElementById('stat-new').textContent = sampleWords.filter(w => w.status === 0).length;
+            document.getElementById('stat-learning').textContent = sampleWords.filter(w => w.status === 1 || w.status === 2 || w.status === 3 || w.status === 4).length;
+            document.getElementById('stat-reviewed').textContent = sampleWords.filter(w => w.status === 5).length;
+            document.getElementById('stat-overdue').textContent = sampleWords.filter(w => w.dateLearingDue && new Date(w.dateLearingDue) < new Date() && w.status === 5).length;
+        }
+
+        // 分页相关函数
+        function initPagination() {
+            allRows = Array.from(document.querySelectorAll('.word-row'));
+            filteredRows = [...sampleWords];
+            renderTable();
+            renderPaginationControls();
+            showPage(1);
+        }
+
+        function renderPaginationControls() {
+            const totalPages = Math.ceil(filteredRows.length / rowsPerPage);
+            const pagination = document.getElementById('pagination');
+            pagination.innerHTML = '';
+            
+            if (totalPages <= 1) return;
+            
+            const prevBtn = document.createElement('button');
+            prevBtn.textContent = '上一页';
+            prevBtn.onclick = () => showPage(currentPage - 1);
+            prevBtn.disabled = currentPage === 1;
+            pagination.appendChild(prevBtn);
+            
+            const maxVisiblePages = 5;
+            let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
+            let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+            
+            if (endPage - startPage + 1 < maxVisiblePages) {
+                startPage = Math.max(1, endPage - maxVisiblePages + 1);
+            }
+            
+            for (let i = startPage; i <= endPage; i++) {
+                const btn = document.createElement('button');
+                btn.textContent = i;
+                btn.className = i === currentPage ? 'active' : '';
+                btn.onclick = () => showPage(i);
+                pagination.appendChild(btn);
+            }
+            
+            const nextBtn = document.createElement('button');
+            nextBtn.textContent = '下一页';
+            nextBtn.onclick = () => showPage(currentPage + 1);
+            nextBtn.disabled = currentPage === totalPages;
+            pagination.appendChild(nextBtn);
+        }
+
+        function showPage(page) {
+            const totalPages = Math.ceil(filteredRows.length / rowsPerPage);
+            if (page < 1 || page > totalPages) return;
+            
+            currentPage = page;
+            const start = (page - 1) * rowsPerPage;
+            const end = start + rowsPerPage;
+            
+            const pageData = filteredRows.slice(start, end);
+            
+            // 重新渲染只显示当前页的数据
+            const tbody = document.getElementById('wordBody');
+            tbody.innerHTML = '';
+            
+            pageData.forEach((word, index) => {
+                const familiarity = Math.round((1 - word.difficulty) * 100);
+                const statusInfo = getStatusInfo(word.status);
+                const famColor = getFamiliarityColor(familiarity);
+                const lastScoreText = getLastScoreText(word.lastScore);
+                const isOverdue = word.dateLearingDue && new Date(word.dateLearingDue) < new Date() && word.status === 5;
+                
+                const tr = document.createElement('tr');
+                tr.className = 'word-row';
+                tr.dataset.word = word.headWord.toLowerCase();
+                tr.dataset.tran = word.tranCN.toLowerCase();
+                tr.innerHTML = `
+                    <td>${word.wordRank}</td>
+                    <td>
+                        <div class="word-cell">${word.headWord}</div>
+                        <div class="phonetic">${word.ukPhone || ''}</div>
+                    </td>
+                    <td class="tran-cell">${word.tranCN}</td>
+                    <td>
+                        <div class="familiarity-bar">
+                            <div class="familiarity-fill" style="width: ${familiarity}%; background: ${famColor};"></div>
+                            <span class="familiarity-text">${familiarity}%</span>
+                        </div>
+                    </td>
+                    <td><span class="status-badge ${statusInfo.class}">${statusInfo.text}</span></td>
+                    <td class="next-review">${word.daysBetweenReviews.toFixed(1)} 天</td>
+                    <td class="next-review ${isOverdue ? 'overdue' : ''}">${formatDate(word.dateLearingDue)}</td>
+                    <td class="next-review">${lastScoreText}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+            
+            renderPaginationControls();
+        }
+
+        function filterWords() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
+            
+            if (searchTerm === '') {
+                filteredRows = [...sampleWords];
+            } else {
+                filteredRows = sampleWords.filter(word => {
+                    const w = word.headWord.toLowerCase();
+                    const tran = word.tranCN.toLowerCase();
+                    return w.includes(searchTerm) || tran.includes(searchTerm);
+                });
+            }
+            
+            showPage(1);
+        }
+
+        // SM-2 算法模拟
+        function updateCard(difficulty, daysBetweenReviews, score, status) {
+            let newDifficulty = difficulty;
+            let newDays = daysBetweenReviews;
+            let newStatus = status;
+            
+            const isCorrect = score >= Parameters.Correct;
+            
+            // 计算新难度
+            // 公式: difficulty += percentOverdue * (8 - 10 * score) / 17
+            // 简化版本用于演示
+            const difficultyChange = (8 - 10 * score) / 17;
+            newDifficulty = difficulty + difficultyChange * 0.5; // 减半用于演示效果更明显
+            
+            // 限制范围
+            if (newDifficulty < 0) newDifficulty = 0;
+            if (newDifficulty > 1) newDifficulty = 1;
+            
+            // 计算新间隔
+            // 公式: daysBetweenReviews *= (1 + (dfweight - 1) * percentOverdue)
+            // dfweight = 3 - 1.7 * difficulty
+            const dfweight = 3 - 1.7 * difficulty;
+            
+            if (isCorrect) {
+                newDays = daysBetweenReviews * dfweight;
+            } else {
+                newDays = daysBetweenReviews * (1 / (1 + 3 * difficulty));
+            }
+            
+            // 状态变化
+            if (score === Parameters.Again) {
+                if (status === 5) {
+                    newStatus = 3; // RelearnStep1
+                } else {
+                    newStatus = 1; // Step1
+                }
+            } else if (score === Parameters.Hard) {
+                if (status === 0 || status === 1) {
+                    newStatus = 1; // 保持Step1
+                }
+            } else if (score === Parameters.Good) {
+                if (status === 0 || status === 1) {
+                    newStatus = 2; // Step2
+                } else if (status === 2) {
+                    newStatus = 5; // Reviewed
+                }
+            } else if (score === Parameters.Easy) {
+                newStatus = 5; // 直接进入已掌握
+                newDays = daysBetweenReviews * dfweight * 1.3; // 额外加成
+            }
+            
+            return {
+                difficulty: newDifficulty,
+                daysBetweenReviews: newDays,
+                status: newStatus
+            };
+        }
+
+        function simulateRating(score) {
+            const result = updateCard(demoDifficulty, demoInterval, score, demoStatus);
+            
+            const oldFam = Math.round((1 - demoDifficulty) * 100);
+            const newFam = Math.round((1 - result.difficulty) * 100);
+            
+            let scoreText = "";
+            if (score === 0.4) scoreText = "没有印象";
+            else if (score === 0.6) scoreText = "记忆模糊";
+            else if (score === 0.8) scoreText = "暂时记住";
+            else if (score === 1.0) scoreText = "已经牢记";
+            
+            const statusInfo = getStatusInfo(result.status);
+            const change = newFam - oldFam;
+            const changeText = change >= 0 ? `+${change}` : change;
+            const intervalChange = ((result.daysBetweenReviews - demoInterval) / demoInterval * 100).toFixed(0);
+            const intervalChangeText = intervalChange >= 0 ? `+${intervalChange}%` : `${intervalChange}%`;
+            
+            const logEntry = `[${new Date().toLocaleTimeString()}] 评分: ${scoreText} (${score}) | 熟悉度: ${oldFam}% → ${newFam}% (${changeText}) | 间隔: ${demoInterval.toFixed(1)}天 → ${result.daysBetweenReviews.toFixed(1)}天 (${intervalChangeText}) | 状态: ${getStatusInfo(demoStatus).text} → ${statusInfo.text}`;
+            
+            demoLog.unshift(logEntry);
+            if (demoLog.length > 10) demoLog.pop();
+            
+            const logDiv = document.getElementById('demo-log');
+            logDiv.innerHTML = demoLog.map(l => `<p style="margin:4px 0;color:#333;">${l}</p>`).join('');
+            
+            // 更新演示状态
+            demoDifficulty = result.difficulty;
+            demoInterval = result.daysBetweenReviews;
+            demoStatus = result.status;
+            
+            // 更新UI
+            document.getElementById('demo-fam').textContent = `${newFam}%`;
+            document.getElementById('demo-interval').textContent = `${demoInterval.toFixed(1)} 天`;
+            
+            const statusSpan = document.getElementById('demo-status');
+            statusSpan.textContent = statusInfo.text;
+            statusSpan.className = `status-badge ${statusInfo.class}`;
+        }
+
+        function resetDemo() {
+            demoDifficulty = Parameters.diffcultyDefaultValue;
+            demoInterval = Parameters.daysBetweenReviewsDefaultValue;
+            demoStatus = 0;
+            demoLog = [];
+            
+            document.getElementById('demo-fam').textContent = '70%';
+            document.getElementById('demo-interval').textContent = '3 天';
+            document.getElementById('demo-status').textContent = '新单词';
+            document.getElementById('demo-status').className = 'status-badge status-new';
+            document.getElementById('demo-log').innerHTML = '<p style="color:#666;">[系统已重置，点击上方按钮重新开始模拟...]</p>';
+        }
+
+        // 初始化
+        initPagination();
+    </script>
+</body>
+</html>
