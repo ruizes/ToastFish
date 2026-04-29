@@ -740,12 +740,22 @@ namespace ToastFish
                 System.IO.Directory.CreateDirectory("Log");
             }
 
+            ContextualPushWords contextualPush = new ContextualPushWords();
+            
+            string url = ContextualPushWords.GlobalWebServer?.BaseUrl ?? "http://localhost:8765/";
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Failed to open browser: {ex.Message}");
+            }
+
             var state = thread.ThreadState;
 
             WordType Words = new WordType();
             Words.Number = Select.WORD_NUMBER;
-
-            ContextualPushWords contextualPush = new ContextualPushWords();
 
             if (state == System.Threading.ThreadState.WaitSleepJoin || state == System.Threading.ThreadState.Stopped)
             {
@@ -768,6 +778,16 @@ namespace ToastFish
         {
             ContextualPushWords contextualPush = new ContextualPushWords();
             contextualPush.ShowCurrentContext();
+            
+            string url = ContextualPushWords.GlobalWebServer?.BaseUrl ?? "http://localhost:8765/";
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Failed to open browser: {ex.Message}");
+            }
         }
 
         #endregion

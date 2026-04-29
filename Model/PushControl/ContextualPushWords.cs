@@ -5,13 +5,12 @@ using System.Runtime.Serialization;
 using System.Runtime.Serialization.Formatters.Binary;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Toolkit.Uwp.Notifications;
 using ToastFish.Model.ContextDetection;
 using ToastFish.Model.SqliteControl;
 using System.Speech.Synthesis;
 using ToastFish.Model.Download;
 using System.Diagnostics;
-using System.Reactive.Subjects;
+using ToastFish.Model.WebServer;
 
 namespace ToastFish.Model.PushControl
 {
@@ -21,6 +20,11 @@ namespace ToastFish.Model.PushControl
         private ContextWordMapper _wordMapper;
         private PushWords _pushWords;
         private Random _random;
+        private WordWebServer _webServer;
+        private TaskCompletionSource<string> _actionTcs;
+        private bool _isWaiting;
+
+        public static WordWebServer GlobalWebServer { get; private set; }
 
         public ContextualPushWords()
         {
@@ -28,6 +32,27 @@ namespace ToastFish.Model.PushControl
             _wordMapper = new ContextWordMapper();
             _pushWords = new PushWords();
             _random = new Random();
+            EnsureWebServerRunning();
+        }
+
+        private void EnsureWebServerRunning()
+        {
+            if (GlobalWebServer == null || !GlobalWebServer.IsRunning)
+            {
+                GlobalWebServer = new WordWebServer(8765);
+                GlobalWebServer.SetOnButtonClick(OnButtonClick);
+                GlobalWebServer.Start();
+                Debug.WriteLine($"Web server started at: {GlobalWebServer.BaseUrl}");
+            }
+            _webServer = GlobalWebServer;
+        }
+
+        private void OnButtonClick(string action)
+        {
+            if (_isWaiting && _actionTcs != null)
+            {
+                _actionTcs.TrySetResult(action);
+            }
         }
 
         public void StartContextualLearning(object wordType)
@@ -38,7 +63,7 @@ namespace ToastFish.Model.PushControl
             ContextInfo context = _contextDetector.GetCurrentContext();
             ScenarioWordConfig config = _wordMapper.GetScenarioConfig(context.Scenario);
 
-            _pushWords.PushMessage($"【情景化学习】{config.Description}\n当前情景：{config.Name}");
+            PushMessage($"【情景化学习】{config.Description}\n当前情景：{config.Name}", config.Name);
             Thread.Sleep(2000);
 
             Select query = new Select();
@@ -46,7 +71,7 @@ namespace ToastFish.Model.PushControl
 
             if (allWords.Count == 0)
             {
-                _pushWords.PushMessage("词库中没有找到单词，请先选择词库。");
+                PushMessage("词库中没有找到单词，请先选择词库。", config.Name);
                 return;
             }
 
@@ -54,7 +79,7 @@ namespace ToastFish.Model.PushControl
 
             if (contextualWords.Count == 0)
             {
-                _pushWords.PushMessage("没有找到匹配的情景词汇，将使用通用词汇。");
+                PushMessage("没有找到匹配的情景词汇，将使用通用词汇。", config.Name);
                 contextualWords = GetRandomWords(allWords, wordCount);
             }
 
@@ -120,51 +145,58 @@ namespace ToastFish.Model.PushControl
         {
             List<Word> copyList = Clone<Word>(words);
             Word currentWord = new Word();
+            int currentStatus = 2;
 
             Debug.WriteLine($"开始情景化学习 @{DateTime.Now} - 情景: {config.Name}");
 
             while (copyList.Count != 0)
             {
-                if (_pushWords.WORD_CURRENT_STATUS != 3)
+                if (currentStatus != 3)
                     currentWord = copyList[0];
                 
                 PushOneContextualWord(currentWord, config, context);
 
-                _pushWords.WORD_CURRENT_STATUS = 2;
-                while (_pushWords.WORD_CURRENT_STATUS == 2)
+                currentStatus = 2;
+                while (currentStatus == 2)
                 {
-                    int result = -1;
-                    try
-                    {
-                        var task = _pushWords.ProcessToastNotificationRecitation();
-                        result = task.Result;
-                    }
-                    catch (Exception e)
-                    {
-                        Debug.WriteLine(e.Message);
-                        return;
-                    }
+                    string action = WaitForAction();
 
-                    if (result == 0)
+                    if (action == "succeed")
                     {
-                        _pushWords.WORD_CURRENT_STATUS = 1;
+                        currentStatus = 1;
                     }
-                    else if (result == 1)
+                    else if (action == "fail")
                     {
-                        _pushWords.WORD_CURRENT_STATUS = 0;
+                        currentStatus = 0;
                     }
-                    else if (result == 2)
+                    else if (action == "voice")
                     {
-                        _pushWords.WORD_CURRENT_STATUS = 3;
+                        currentStatus = 3;
                         PlayWordPronunciation(currentWord);
+                    }
+                    else if (action == "again")
+                    {
+                        currentStatus = 0;
+                    }
+                    else if (action == "hard")
+                    {
+                        currentStatus = 1;
+                    }
+                    else if (action == "good")
+                    {
+                        currentStatus = 1;
+                    }
+                    else if (action == "easy")
+                    {
+                        currentStatus = 1;
                     }
                 }
 
-                if (_pushWords.WORD_CURRENT_STATUS == 1)
+                if (currentStatus == 1)
                 {
                     copyList.Remove(currentWord);
                 }
-                else if (_pushWords.WORD_CURRENT_STATUS == 0)
+                else if (currentStatus == 0)
                 {
                     if (copyList.Count == 2)
                     {
@@ -180,13 +212,29 @@ namespace ToastFish.Model.PushControl
                 }
             }
 
-            _pushWords.PushMessage("情景化学习结束！恭喜！");
+            PushMessage("情景化学习结束！恭喜！", config.Name);
+        }
+
+        private string WaitForAction()
+        {
+            _actionTcs = new TaskCompletionSource<string>();
+            _isWaiting = true;
+
+            try
+            {
+                var task = _actionTcs.Task;
+                task.Wait();
+                return task.Result;
+            }
+            finally
+            {
+                _isWaiting = false;
+                _actionTcs = null;
+            }
         }
 
         private void PushOneContextualWord(Word currentWord, ScenarioWordConfig config, ContextInfo context)
         {
-            ToastNotificationManagerCompat.History.Clear();
-
             string phoneme;
             switch (Select.ENG_TYPE)
             {
@@ -198,40 +246,20 @@ namespace ToastFish.Model.PushControl
                     break;
             }
 
-            string wordPhonePosTran = currentWord.headWord + "  (" + phoneme + ")\n" + currentWord.pos + ". " + currentWord.tranCN;
-            
-            string sentenceTran = "";
-            if (currentWord.sentence != null && currentWord.sentence.Length < 50)
+            var wordData = new WordDisplayData
             {
-                sentenceTran = currentWord.sentence + '\n' + currentWord.sentenceCN;
-            }
-            else if (currentWord.phrase != null)
-            {
-                sentenceTran = currentWord.phrase + '\n' + currentWord.phraseCN;
-            }
+                HeadWord = currentWord.headWord,
+                Phonetic = phoneme,
+                Pos = currentWord.pos,
+                TranCN = currentWord.tranCN,
+                Sentence = currentWord.sentence,
+                SentenceCN = currentWord.sentenceCN,
+                Phrase = currentWord.phrase,
+                PhraseCN = currentWord.phraseCN
+            };
 
-            string scenarioInfo = $"【情景学习】{config.Name}";
-
-            new ToastContentBuilder()
-                .AddText(scenarioInfo)
-                .AddText(wordPhonePosTran)
-                .AddText(sentenceTran)
-
-                .AddButton(new ToastButton()
-                    .SetContent("记住了！")
-                    .AddArgument("action", "succeed")
-                    .SetBackgroundActivation())
-
-                .AddButton(new ToastButton()
-                    .SetContent("暂时跳过..")
-                    .AddArgument("action", "fail")
-                    .SetBackgroundActivation())
-
-                .AddButton(new ToastButton()
-                    .SetContent("发音")
-                    .AddArgument("action", "voice")
-                    .SetBackgroundActivation())
-                .Show();
+            _webServer.PushWord(wordData);
+            _webServer.PushMessage("", config.Name);
         }
 
         private void PlayWordPronunciation(Word currentWord)
@@ -261,6 +289,11 @@ namespace ToastFish.Model.PushControl
             }
         }
 
+        private void PushMessage(string message, string scenario = "")
+        {
+            _webServer.PushMessage(message, scenario);
+        }
+
         public void ShowCurrentContext()
         {
             ContextInfo context = _contextDetector.GetCurrentContext();
@@ -270,9 +303,11 @@ namespace ToastFish.Model.PushControl
                            $"检测到的进程：{context.ProcessName}\n" +
                            $"窗口标题：{context.WindowTitle}\n" +
                            $"当前时间：{context.CurrentTime:HH:mm:ss}\n\n" +
-                           $"{config.Description}";
+                           $"{config.Description}\n\n" +
+                           $"请打开浏览器访问：{_webServer.BaseUrl}";
 
-            _pushWords.PushMessage(message, "开始学习");
+            PushMessage(message, config.Name);
+            _pushWords.PushMessage(message);
         }
 
         public List<Word> GetContextualWords(int count = 10)
@@ -300,6 +335,12 @@ namespace ToastFish.Model.PushControl
                 objStream.Seek(0, SeekOrigin.Begin);
                 return (List<T>)formatter.Deserialize(objStream);
             }
+        }
+
+        public static void StopWebServer()
+        {
+            GlobalWebServer?.Stop();
+            GlobalWebServer = null;
         }
     }
 }
