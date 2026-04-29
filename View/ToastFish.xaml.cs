@@ -1,4 +1,4 @@
-﻿using Microsoft.Toolkit.Uwp.Notifications;
+using Microsoft.Toolkit.Uwp.Notifications;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -17,6 +17,7 @@ using ToastFish.Model.StartWithWindows;
 using System.IO;
 using System.Windows.Xps.Packaging;
 using System.Windows.Input;
+using ToastFish.Model.ContextDetection;
 
 namespace ToastFish
 {
@@ -153,6 +154,9 @@ namespace ToastFish
         System.Windows.Forms.ToolStripMenuItem SetAutoPlay = new System.Windows.Forms.ToolStripMenuItem();
         System.Windows.Forms.ToolStripMenuItem SetAutoLog = new System.Windows.Forms.ToolStripMenuItem();
 
+        System.Windows.Forms.ToolStripMenuItem ContextualLearning = new System.Windows.Forms.ToolStripMenuItem();
+        System.Windows.Forms.ToolStripMenuItem DetectContext = new System.Windows.Forms.ToolStripMenuItem();
+
         private new void ContextMenu()
         {
             ContextMenuStrip Cms = new ContextMenuStrip();
@@ -207,6 +211,12 @@ namespace ToastFish
 
             ExitMenuItem.Text = "退出";
             ExitMenuItem.Click += new EventHandler(ExitApp_Click);
+
+            ContextualLearning.Text = "情景化学习";
+            ContextualLearning.Click += new EventHandler(ContextualLearning_Click);
+
+            DetectContext.Text = "检测当前情景";
+            DetectContext.Click += new EventHandler(DetectContext_Click);
 
             ToolStripItem CET4_1 = new ToolStripMenuItem("四级核心词汇");
             CET4_1.Click += new EventHandler(SelectBook_Click);
@@ -299,6 +309,7 @@ namespace ToastFish
                 Goin.PerformClick();
 
             Cms.Items.Add(Begin);
+            Cms.Items.Add(ContextualLearning);
             //Cms.Items.Add(SetNumber);
             //Cms.Items.Add(SetEngType);
             Cms.Items.Add(ImportWords);
@@ -310,36 +321,38 @@ namespace ToastFish
             Cms.Items.Add(Start);
             Cms.Items.Add(ExitMenuItem);
 
-            ((ToolStripDropDownItem)Cms.Items[2]).DropDownItems.Add(CET4_1);
-            ((ToolStripDropDownItem)Cms.Items[2]).DropDownItems.Add(CET4_3);
-            ((ToolStripDropDownItem)Cms.Items[2]).DropDownItems.Add(CET6_1);
-            ((ToolStripDropDownItem)Cms.Items[2]).DropDownItems.Add(CET6_3);
-            ((ToolStripDropDownItem)Cms.Items[2]).DropDownItems.Add(GMAT_3);
-            ((ToolStripDropDownItem)Cms.Items[2]).DropDownItems.Add(GRE_2);
-            ((ToolStripDropDownItem)Cms.Items[2]).DropDownItems.Add(IELTS_3);
-            ((ToolStripDropDownItem)Cms.Items[2]).DropDownItems.Add(TOEFL_2);
-            ((ToolStripDropDownItem)Cms.Items[2]).DropDownItems.Add(SAT_2);
-            ((ToolStripDropDownItem)Cms.Items[2]).DropDownItems.Add(KaoYan_1);
-            ((ToolStripDropDownItem)Cms.Items[2]).DropDownItems.Add(KaoYan_2);
-            ((ToolStripDropDownItem)Cms.Items[2]).DropDownItems.Add(Level4_1);
-            ((ToolStripDropDownItem)Cms.Items[2]).DropDownItems.Add(Level4luan_2);
-            ((ToolStripDropDownItem)Cms.Items[2]).DropDownItems.Add(Level8_1);
-            ((ToolStripDropDownItem)Cms.Items[2]).DropDownItems.Add(Level8luan_2);
-            ((ToolStripDropDownItem)Cms.Items[3]).DropDownItems.Add(Goin);
-            ((ToolStripDropDownItem)Cms.Items[3]).DropDownItems.Add(StdJp_Mid);
-            ((ToolStripDropDownItem)Cms.Items[4]).DropDownItems.Add(RandomWord);
-            ((ToolStripDropDownItem)Cms.Items[4]).DropDownItems.Add(RandomGoin);
-            ((ToolStripDropDownItem)Cms.Items[4]).DropDownItems.Add(RandomJpWord);
-            ((ToolStripDropDownItem)Cms.Items[5]).DropDownItems.Add(SetNumber);
-            ((ToolStripDropDownItem)Cms.Items[5]).DropDownItems.Add(SetEngType);
-            ((ToolStripDropDownItem)Cms.Items[5]).DropDownItems.Add(SetAutoPlay);
-            ((ToolStripDropDownItem)Cms.Items[5]).DropDownItems.Add(SetAutoLog);
-            ((ToolStripDropDownItem)Cms.Items[5]).DropDownItems.Add(ResetLearingStatus);
+            ((ToolStripDropDownItem)Cms.Items[1]).DropDownItems.Add(DetectContext);
+
+            ((ToolStripDropDownItem)Cms.Items[3]).DropDownItems.Add(CET4_1);
+            ((ToolStripDropDownItem)Cms.Items[3]).DropDownItems.Add(CET4_3);
+            ((ToolStripDropDownItem)Cms.Items[3]).DropDownItems.Add(CET6_1);
+            ((ToolStripDropDownItem)Cms.Items[3]).DropDownItems.Add(CET6_3);
+            ((ToolStripDropDownItem)Cms.Items[3]).DropDownItems.Add(GMAT_3);
+            ((ToolStripDropDownItem)Cms.Items[3]).DropDownItems.Add(GRE_2);
+            ((ToolStripDropDownItem)Cms.Items[3]).DropDownItems.Add(IELTS_3);
+            ((ToolStripDropDownItem)Cms.Items[3]).DropDownItems.Add(TOEFL_2);
+            ((ToolStripDropDownItem)Cms.Items[3]).DropDownItems.Add(SAT_2);
+            ((ToolStripDropDownItem)Cms.Items[3]).DropDownItems.Add(KaoYan_1);
+            ((ToolStripDropDownItem)Cms.Items[3]).DropDownItems.Add(KaoYan_2);
+            ((ToolStripDropDownItem)Cms.Items[3]).DropDownItems.Add(Level4_1);
+            ((ToolStripDropDownItem)Cms.Items[3]).DropDownItems.Add(Level4luan_2);
+            ((ToolStripDropDownItem)Cms.Items[3]).DropDownItems.Add(Level8_1);
+            ((ToolStripDropDownItem)Cms.Items[3]).DropDownItems.Add(Level8luan_2);
+            ((ToolStripDropDownItem)Cms.Items[4]).DropDownItems.Add(Goin);
+            ((ToolStripDropDownItem)Cms.Items[4]).DropDownItems.Add(StdJp_Mid);
+            ((ToolStripDropDownItem)Cms.Items[5]).DropDownItems.Add(RandomWord);
+            ((ToolStripDropDownItem)Cms.Items[5]).DropDownItems.Add(RandomGoin);
+            ((ToolStripDropDownItem)Cms.Items[5]).DropDownItems.Add(RandomJpWord);
+            ((ToolStripDropDownItem)Cms.Items[6]).DropDownItems.Add(SetNumber);
+            ((ToolStripDropDownItem)Cms.Items[6]).DropDownItems.Add(SetEngType);
+            ((ToolStripDropDownItem)Cms.Items[6]).DropDownItems.Add(SetAutoPlay);
+            ((ToolStripDropDownItem)Cms.Items[6]).DropDownItems.Add(SetAutoLog);
+            ((ToolStripDropDownItem)Cms.Items[6]).DropDownItems.Add(ResetLearingStatus);
             
-            ((ToolStripDropDownItem)Cms.Items[6]).DropDownItems.Add(Shortcuts);
-            ((ToolStripDropDownItem)Cms.Items[6]).DropDownItems.Add(Use);
-            ((ToolStripDropDownItem)Cms.Items[6]).DropDownItems.Add(Site);
-            ((ToolStripDropDownItem)Cms.Items[6]).DropDownItems.Add(Pdf);            
+            ((ToolStripDropDownItem)Cms.Items[7]).DropDownItems.Add(Shortcuts);
+            ((ToolStripDropDownItem)Cms.Items[7]).DropDownItems.Add(Use);
+            ((ToolStripDropDownItem)Cms.Items[7]).DropDownItems.Add(Site);
+            ((ToolStripDropDownItem)Cms.Items[7]).DropDownItems.Add(Pdf);            
         }
 
         private void Begin_Click(object sender, EventArgs e)
@@ -719,6 +732,44 @@ namespace ToastFish
             (sender as ToolStripMenuItem).Checked = !(sender as ToolStripMenuItem).Checked;
             StartWithWindows.CreateShortcut(startupPath);
         }
+
+        private void ContextualLearning_Click(object sender, EventArgs e)
+        {
+            if (!System.IO.Directory.Exists("Log"))
+            {
+                System.IO.Directory.CreateDirectory("Log");
+            }
+
+            var state = thread.ThreadState;
+
+            WordType Words = new WordType();
+            Words.Number = Select.WORD_NUMBER;
+
+            ContextualPushWords contextualPush = new ContextualPushWords();
+
+            if (state == System.Threading.ThreadState.WaitSleepJoin || state == System.Threading.ThreadState.Stopped)
+            {
+                thread.Abort();
+                while (thread.ThreadState != System.Threading.ThreadState.Aborted)
+                {
+                    Thread.Sleep(100);
+                }
+                thread = new Thread(new ParameterizedThreadStart(contextualPush.StartContextualLearning));
+                thread.Start(Words);
+            }
+            else
+            {
+                thread = new Thread(new ParameterizedThreadStart(contextualPush.StartContextualLearning));
+                thread.Start(Words);
+            }
+        }
+
+        private void DetectContext_Click(object sender, EventArgs e)
+        {
+            ContextualPushWords contextualPush = new ContextualPushWords();
+            contextualPush.ShowCurrentContext();
+        }
+
         #endregion
     }
 }
