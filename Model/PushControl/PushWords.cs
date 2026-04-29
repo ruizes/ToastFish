@@ -1,4 +1,4 @@
-﻿using System;
+﻿﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.Serialization;
@@ -437,7 +437,7 @@ namespace ToastFish.Model.PushControl
             }
             while (isFinished != true)
             {
-                PushOneWordSM2(CurrentWord, cardstatus, numNewCards, numLearingCards, numReviewedCards);
+                PushOneWordSM2(card, numNewCards, numLearingCards, numReviewedCards);
                 try
                 {
                     var task = this.ProcessToastNotificationRecitationSM2();
@@ -933,8 +933,9 @@ namespace ToastFish.Model.PushControl
             .Show();
         }
 
-        public void PushOneWordSM2(Word CurrentWord, Cardstatus cardstatus, int numNewCards, int numLearingCards, int numReviewedCards)
+        public void PushOneWordSM2(Card card, int numNewCards, int numLearingCards, int numReviewedCards)
         {
+            Word CurrentWord = card.word;
             ToastNotificationManagerCompat.History.Clear();
             string Phoneme;
             switch (Select.ENG_TYPE)
@@ -956,21 +957,40 @@ namespace ToastFish.Model.PushControl
             {
                 SentenceTran = CurrentWord.phrase + '\n' + CurrentWord.phraseCN;
             }
-            string HeadTile;
-            if (cardstatus == Cardstatus.Reviewed)
-                HeadTile = "状态：复习 " + " 新:" + numNewCards + " 背:" + numLearingCards + " 复:" + numReviewedCards;
-            else if (cardstatus == Cardstatus.New)
-                HeadTile = "状态：新开 " + " 新:" + numNewCards + " 背:" + numLearingCards + " 复:" + numReviewedCards;
-            else if (cardstatus == Cardstatus.Step1 || cardstatus == Cardstatus.Step2)
-                HeadTile = "状态：新学-阶段" + (int)cardstatus + " 新:" + numNewCards + " 背:" + numLearingCards + " 复:" + numReviewedCards;
+            
+            double familiarityPercent = (1 - card.difficulty) * 100;
+            string familiarity = $"熟悉度: {familiarityPercent:F0}%";
+            string nextReview = "";
+            if (card.dateLearingDue != default(DateTime))
+            {
+                if (card.status == Cardstatus.Reviewed)
+                {
+                    nextReview = $"下次复习: {card.dateLearingDue:yyyy-MM-dd HH:mm}";
+                }
+                else
+                {
+                    nextReview = $"下次复习: {card.dateLearingDue:HH:mm}";
+                }
+            }
+            
+            string statusText = "";
+            if (card.status == Cardstatus.Reviewed)
+                statusText = "复习";
+            else if (card.status == Cardstatus.New)
+                statusText = "新单词";
+            else if (card.status == Cardstatus.Step1 || card.status == Cardstatus.Step2)
+                statusText = "学习中(阶段" + (int)card.status + ")";
             else
-                HeadTile = "状态：重学-阶段" + ((int)cardstatus - (int)Cardstatus.Step2) + " 新:" + numNewCards + " 背:" + numLearingCards + " 复:" + numReviewedCards;
-
+                statusText = "重学中(阶段" + ((int)card.status - (int)Cardstatus.Step2) + ")";
+            
+            string HeadTile = $"状态: {statusText} | 新:{numNewCards} 学:{numLearingCards} 复:{numReviewedCards}";
+            string InfoLine = $"{familiarity} | {nextReview}";
 
             new ToastContentBuilder()
             .AddText(WordPhonePosTran)
             .AddText(SentenceTran)
             .AddText(HeadTile)
+            .AddText(InfoLine)
 
             .AddButton(new ToastButton()
                 .SetContent("没有印象")
@@ -991,11 +1011,6 @@ namespace ToastFish.Model.PushControl
                 .SetContent("已经牢记")
                 .AddArgument("action", "easy")
                 .SetBackgroundActivation())
-
-            /*  .AddButton(new ToastButton()
-                  .SetContent("发音")
-                  .AddArgument("action", "voice")
-                  .SetBackgroundActivation())*/
 
             .Show();
         }
