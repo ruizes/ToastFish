@@ -1,4 +1,4 @@
-﻿using Microsoft.Toolkit.Uwp.Notifications;
+﻿﻿using Microsoft.Toolkit.Uwp.Notifications;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -149,6 +149,7 @@ namespace ToastFish
         System.Windows.Forms.ToolStripMenuItem GotoHtml = new System.Windows.Forms.ToolStripMenuItem();
         System.Windows.Forms.ToolStripMenuItem Start = new System.Windows.Forms.ToolStripMenuItem();
         System.Windows.Forms.ToolStripMenuItem ExitMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+        System.Windows.Forms.ToolStripMenuItem ShowProgress = new System.Windows.Forms.ToolStripMenuItem();
 
         System.Windows.Forms.ToolStripMenuItem SetAutoPlay = new System.Windows.Forms.ToolStripMenuItem();
         System.Windows.Forms.ToolStripMenuItem SetAutoLog = new System.Windows.Forms.ToolStripMenuItem();
@@ -197,6 +198,9 @@ namespace ToastFish
 
             GotoHtml.Text = "使用说明";
             GotoHtml.Click += new EventHandler(HowToUse_Click);
+
+            ShowProgress.Text = "记忆进度";
+            ShowProgress.Click += new EventHandler(ShowProgress_Click);
 
             Start.Text = "开机启动";
             Start.Click += new EventHandler(Start_Click);
@@ -307,6 +311,7 @@ namespace ToastFish
             Cms.Items.Add(RandomTest);
             Cms.Items.Add(Settings);
             Cms.Items.Add(GotoHtml);
+            Cms.Items.Add(ShowProgress);
             Cms.Items.Add(Start);
             Cms.Items.Add(ExitMenuItem);
 
@@ -698,6 +703,28 @@ namespace ToastFish
         {
             System.Diagnostics.Process.Start(".\\Resources\\使用说明.html");
         }
+        
+        private void ShowProgress_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                Select query = new Select();
+                string htmlContent = query.GenerateHtmlReport();
+                
+                string tempPath = Path.GetTempPath();
+                string fileName = "ToastFish_Progress_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".html";
+                string filePath = Path.Combine(tempPath, fileName);
+                
+                File.WriteAllText(filePath, htmlContent, System.Text.Encoding.UTF8);
+                
+                System.Diagnostics.Process.Start(filePath);
+            }
+            catch (Exception ex)
+            {
+                System.Windows.Forms.MessageBox.Show("生成记忆进度报告失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+        
         private void Site_Click(object sender, EventArgs e)
         {
             System.Diagnostics.Process.Start("https://lab.magiconch.com/toast-fish/");

@@ -1,4 +1,4 @@
-﻿using System;
+﻿﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -70,12 +70,20 @@ namespace ToastFish.Model.SM2plus
                 {
                     isSuccess1 = DateTime.TryParse(wd.dateLastReviewed, out DateTime tempDT);
                     if (isSuccess1)
-                        dateLastReviewed = tempDT;//update                    
+                        dateLastReviewed = tempDT;
                     else
                         dateLastReviewed = DateTime.Now;
                 }
             }
 
+            if ((wd.dateLearingDue != null) && (wd.dateLearingDue != ""))
+            {
+                isSuccess1 = DateTime.TryParse(wd.dateLearingDue, out DateTime tempDue);
+                if (isSuccess1)
+                    dateLearingDue = tempDue;
+                else
+                    dateLearingDue = DateTime.Now;
+            }
         }
 
         public void reset()
